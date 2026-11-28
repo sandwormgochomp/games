@@ -100,7 +100,7 @@ input[type=text]{user-select:text}
 <div id="overlay"><div id="panel"></div></div>
 <div id="testscreen"><div class="tbox">
   <div class="tag">TEST</div>
-  <h2>Gridmaker 3D &middot; test build 1</h2>
+  <h2>Gridmaker 3D &middot; test build 2</h2>
   <p>This is a test. Here is everything you should see and be able to do:</p>
   <ul>
     <li>An <b>empty 3D box</b> with a faint grid on the floor. Nothing in it yet.</li>
@@ -110,12 +110,13 @@ input[type=text]{user-select:text}
     <li><b>Middle drag</b> or <b>Shift + drag</b> spins the view, the <b>mouse wheel</b> zooms, <b>F</b> resets the view.</li>
     <li><b>See inside</b> hides the top layers so you can look and draw inside.</li>
     <li>Press <b>Play</b>: blocks follow their rules. All the rules from 2D Gridmaker are here (moving, eating, babies, sounds, and more).</li>
-    <li>In 3D: <b>below / above</b> = down / up, <b>left / right</b> = sideways one way, <b>any side</b> = the 6 sides, <b>any neighbour</b> = the 26 blocks around it, <b>within N blocks</b> = a cube around it.</li>
+    <li>In 3D: <b>below / above</b> = down / up, <b>left / right</b> = sideways, <b>forward / backward</b> = away from you / toward you, <b>any side</b> = the 6 sides, <b>any neighbour</b> = the 26 blocks around it, <b>within N blocks</b> = a cube around it.</li>
+    <li><b>NEW: forward / backward.</b> Forward = away from you, backward = toward you (when the view is reset with <b>F</b>). Try a cow that moves <b>forward</b> and Michael Jackson who moves <b>backward</b>.</li>
     <li><b>Quick rules</b> &rarr; "Falls (like sand)" should make blocks fall and pile up.</li>
-    <li>Pictures you draw for a thing show on every side of its blocks.</li>
+    <li><b>NEW: pictures.</b> In a thing's <b>Picture</b>, pick <b>Same on all sides</b> (one picture everywhere) or <b>Draw each side</b> (click Front, Back, Left, Right, Top or Bottom and draw that side). <b>Copy this side to all sides</b> copies the side you are drawing onto all 6.</li>
     <li><b>Saves</b>: every save is its own world and keeps saving itself, so you and Sage can each have your own.</li>
   </ul>
-  <p><b>Not in yet:</b> front / behind rules (coming next). Money made on this computer stays in this browser and does not reach your bank.</p>
+  <p>Money made on this computer stays in this browser and does not reach your bank.</p>
   <p class="hint">Tell me if anything doesn't do what it says here, if it is slow, or if it looks wrong.</p>
   <button id="teststart" class="on">Start testing</button>
 </div></div>
@@ -126,11 +127,11 @@ input[type=text]{user-select:text}
 function cube(R){ const o=[]; for(let dz=-R;dz<=R;dz++) for(let dy=-R;dy<=R;dy++) for(let dx=-R;dx<=R;dx++) if(dx||dy||dz) o.push([dx,dy,dz]); return o; }
 const SIDES6 = [[0,1,0],[0,-1,0],[-1,0,0],[1,0,0],[0,0,-1],[0,0,1]];
 const DIRS = {
-  below:[[0,1,0]], above:[[0,-1,0]], left:[[-1,0,0]], right:[[1,0,0]],
+  below:[[0,1,0]], above:[[0,-1,0]], left:[[-1,0,0]], right:[[1,0,0]], forward:[[0,0,-1]], backward:[[0,0,1]],
   side:[[-1,0,0],[1,0,0]], downdiag:[[-1,1,0],[1,1,0]], updiag:[[-1,-1,0],[1,-1,0]],
   any4:SIDES6, any8:cube(1), near2:cube(2), near3:cube(3), near5:cube(5)
 };
-const DIR_NAMES = [['always','always'],['below','below'],['above','above'],['left','left'],['right','right'],
+const DIR_NAMES = [['always','always'],['below','below'],['above','above'],['left','left'],['right','right'],['forward','forward'],['backward','backward'],
   ['side','left or right'],['downdiag','below-left or below-right'],['updiag','above-left or above-right'],
   ['any4','any side'],['any8','any neighbour'],['near2','within 2 blocks'],['near3','within 3 blocks'],['near5','within 5 blocks'],['older','it has lived for'],['ate','it has eaten'],
   ['count','in the whole box there are'],['every','every'],['place','it is in the']];
@@ -431,7 +432,10 @@ let world, playing=false, tool='draw', brush=1, sel=0, dirty=true, ruleThing=0;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.opacity=1; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.opacity=0,1600); }
 function hexRgb(h){ const n=parseInt(h.slice(1),16); return [n>>16&255, n>>8&255, n&255]; }
 const AS=8; // picture size
-function hasArt(t){ return t.art && t.art.some(c=>c); }
+function hasArt(t){ return (t.art && t.art.some(c=>c)) || !!(t.eachSide && t.faces && t.faces.some(a=>a && a.some(c=>c))); }
+// sides: 0 front, 1 back, 2 left, 3 right, 4 top, 5 bottom. Front (and "same on all sides") is t.art; the other 5 live in t.faces[1..5].
+const SIDE_NAMES=['Front','Back','Left','Right','Top','Bottom'];
+function sidePic(t,f){ if(!t.eachSide || f===0) return t.art; return (t.faces && t.faces[f]) || null; }
 
 // ----- WebGL renderer -----
 const gl = cv.getContext('webgl2', {antialias:true});
@@ -444,7 +448,7 @@ uniform mat4 uVP; out vec3 vN; out vec2 vUV; flat out int vSlot; out vec3 vW;
 void main(){ vec3 p=aPos+aInst.xyz; vW=p; vN=aNorm; vUV=aUV; vSlot=int(aInst.w); gl_Position=uVP*vec4(p,1.0); }`,
 `#version 300 es
 precision highp float; in vec3 vN; in vec2 vUV; flat in int vSlot; in vec3 vW; uniform sampler2D uTex; uniform vec3 uEye; out vec4 o;
-void main(){ ivec2 tc=ivec2(min(int(vUV.x*8.0),7), vSlot*8+min(int(vUV.y*8.0),7)); vec3 c=texelFetch(uTex,tc,0).rgb;
+void main(){ int f=vN.z>0.5?0:(vN.z<-0.5?1:(vN.x<-0.5?2:(vN.x>0.5?3:(vN.y>0.5?4:5)))); ivec2 tc=ivec2(f*8+min(int(vUV.x*8.0),7), vSlot*8+min(int(vUV.y*8.0),7)); vec3 c=texelFetch(uTex,tc,0).rgb;
   float l=0.42+0.58*max(dot(vN,normalize(vec3(0.45,0.85,0.3))),0.0); l*=1.0-0.12*abs(vN.x);
   float e=min(min(vUV.x,1.0-vUV.x),min(vUV.y,1.0-vUV.y)); if(e<0.045) l*=0.8;
   o=vec4(c*l,1.0); }`);
@@ -475,25 +479,26 @@ const lineBuf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,lineBuf);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);
 gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,4,gl.FLOAT,false,28,12);
 gl.bindVertexArray(null);
-// texture atlas: 8x8 pixels per thing, stacked (slot 0 unused)
-const SLOTS=256, atlas=gl.createTexture(), atlasPx=new Uint8Array(8*8*SLOTS*4);
+// texture atlas: one row of 6 sides (front, back, left, right, top, bottom), 8x8 pixels each, per thing (slot 0 unused)
+const SLOTS=256, atlas=gl.createTexture(), atlasPx=new Uint8Array(48*8*SLOTS*4);
 gl.bindTexture(gl.TEXTURE_2D, atlas);
-gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,8,8*SLOTS,0,gl.RGBA,gl.UNSIGNED_BYTE,atlasPx);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,48,8*SLOTS,0,gl.RGBA,gl.UNSIGNED_BYTE,atlasPx);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
 let slotOf=new Uint16Array(65536);
 function rebuildColors(){
   slotOf.fill(0); atlasPx.fill(0);
   world.things.forEach((t,n)=>{
     const s=n+1; if(s>=SLOTS) return; slotOf[t.id]=s;
-    const art=hasArt(t), base=hexRgb(t.color);
+    const base=hexRgb(t.color);
+    for(let f=0;f<6;f++){ const pic=sidePic(t,f);
     for(let k=0;k<64;k++){
-      const c = art && t.art[k] ? hexRgb(t.art[k]) : base;
-      const sp = (t.speckle && !(art && t.art[k])) ? (((((s*64+k)*2654435761)>>>27)&15)-8)*3 : 0;
-      const p=(s*64+k)*4; atlasPx[p]=Math.max(0,Math.min(255,c[0]+sp)); atlasPx[p+1]=Math.max(0,Math.min(255,c[1]+sp)); atlasPx[p+2]=Math.max(0,Math.min(255,c[2]+sp)); atlasPx[p+3]=255;
-    }
+      const c = pic && pic[k] ? hexRgb(pic[k]) : base;
+      const sp = (t.speckle && !(pic && pic[k])) ? (((((s*64+k)*2654435761)>>>27)&15)-8)*3 : 0;
+      const p=((s*8+(k>>3))*48+f*8+(k&7))*4; atlasPx[p]=Math.max(0,Math.min(255,c[0]+sp)); atlasPx[p+1]=Math.max(0,Math.min(255,c[1]+sp)); atlasPx[p+2]=Math.max(0,Math.min(255,c[2]+sp)); atlasPx[p+3]=255;
+    } }
   });
   gl.bindTexture(gl.TEXTURE_2D, atlas);
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,8,8*SLOTS,gl.RGBA,gl.UNSIGNED_BYTE,atlasPx);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,48,8*SLOTS,gl.RGBA,gl.UNSIGNED_BYTE,atlasPx);
   dirty=true;
 }
 // ----- camera (orbits the middle of the box) -----
@@ -890,7 +895,7 @@ function renderRules(){
   const lab=el('label',{className:'hint'},[cb,' Speckled look']); lab.style.display='flex'; lab.style.alignItems='center'; lab.style.gap='4px';
   const dup=el('button',{textContent:'Copy thing'}); dup.onclick=()=>{
     if(world.things.length>=200){ toast('That is a lot of things already'); return; }
-    const c=addThing(world,(t.name+' copy').slice(0,24),t.color,JSON.parse(JSON.stringify(t.rules)),false); c.speckle=t.speckle; if(t.art) c.art=t.art.slice();
+    const c=addThing(world,(t.name+' copy').slice(0,24),t.color,JSON.parse(JSON.stringify(t.rules)),false); c.speckle=t.speckle; if(t.art) c.art=t.art.slice(); if(t.eachSide) c.eachSide=true; if(t.faces) c.faces=t.faces.map(a=>a?a.slice():null);
     sel=c.id; ruleThing=c.id; rebuildColors(); renderThings(); renderRules(); markChanged(); toast('Made a copy. Draw it to earn money');
   };
   dup.style.marginLeft='auto';
@@ -913,33 +918,57 @@ function renderRules(){
 let penColor=null;
 function artEditor(t){
   const wrap=el('div',{className:'rule'});
-  wrap.append(el('div',{className:'row'},[el('b',{textContent:'Picture'}), el('span',{className:'hint',textContent:'Colour in your tile. Left click paints, right click goes back to the main colour.'})]));
+  wrap.append(el('div',{className:'row'},[el('b',{textContent:'Picture'}), el('span',{className:'hint',textContent:'Colour in your block. Left click paints, right click goes back to the main colour.'})]));
+  if(artEditor.side==null) artEditor.side=0;
+  let side = t.eachSide ? artEditor.side : 0;
+  // the picture being edited: t.art for front / same-on-all-sides, t.faces[side] for the others
+  const pic=()=> side===0 ? t.art : (t.faces && t.faces[side]);
+  const setPic=a=>{ if(side===0) t.art=a; else { if(!t.faces) t.faces=[null,null,null,null,null,null]; t.faces[side]=a; } };
+  const changed=()=>{ draw(); rebuildColors(); renderThings(); markChanged(); };
+  // mode: same picture on all sides, or draw each side
+  const same=el('button',{textContent:'Same on all sides'}), each=el('button',{textContent:'Draw each side'});
+  const sideRow=el('div',{className:'row'}); sideRow.style.flexWrap='wrap'; sideRow.style.gap='4px';
+  const sideBtns=SIDE_NAMES.map((n,f)=>{ const b=el('button',{textContent:n}); b.onclick=()=>{ side=artEditor.side=f; showMode(); draw(); }; return b; });
+  sideRow.append(...sideBtns);
+  const copyAll=el('button',{textContent:'Copy this side to all sides'});
+  copyAll.onclick=()=>{ const p=pic(); const a=p?p.slice():null; t.art=a?a.slice():null; t.faces=[null,...[1,2,3,4,5].map(()=>a?a.slice():null)]; changed(); toast('Copied to all 6 sides'); };
+  const showMode=()=>{
+    same.classList.toggle('on',!t.eachSide); each.classList.toggle('on',!!t.eachSide);
+    sideRow.style.display=copyAll.style.display=t.eachSide?'':'none';
+    sideBtns.forEach((b,f)=>b.classList.toggle('on',f===side));
+  };
+  same.onclick=()=>{ if(!t.eachSide) return; t.eachSide=false; side=0; showMode(); changed(); };
+  each.onclick=()=>{ if(t.eachSide) return; t.eachSide=true;
+    // first time: start every side as a copy of the picture, so nothing changes until you draw
+    if(!t.faces) t.faces=[null,...[1,2,3,4,5].map(()=>t.art?t.art.slice():null)];
+    side=artEditor.side; showMode(); changed(); };
+  wrap.append(el('div',{className:'row'},[same,each]), sideRow);
   const c=el('canvas',{id:'artc'}); c.width=AS; c.height=AS; const x=c.getContext('2d');
   const pen=el('input',{type:'color',value:penColor||t.color,title:'Pen colour'}); pen.style.width='44px'; pen.style.height='30px'; pen.style.padding='0 2px';
   pen.oninput=()=>penColor=pen.value;
-  const draw=()=>{
-    for(let k=0;k<AS*AS;k++){ x.fillStyle=(t.art&&t.art[k])||t.color; x.fillRect(k%AS,(k/AS)|0,1,1); }
+  const draw=()=>{ const p=pic();
+    for(let k=0;k<AS*AS;k++){ x.fillStyle=(p&&p[k])||t.color; x.fillRect(k%AS,(k/AS)|0,1,1); }
   };
   let down=0;
   const paint=e=>{
     const r=c.getBoundingClientRect(), px=Math.floor((e.clientX-r.left)/r.width*AS), py=Math.floor((e.clientY-r.top)/r.height*AS);
     if(px<0||py<0||px>=AS||py>=AS) return;
-    if(!t.art) t.art=new Array(AS*AS).fill('');
-    const v = down===2 ? '' : (penColor||pen.value);
-    if(t.art[py*AS+px]===v) return;
-    t.art[py*AS+px]=v; draw(); rebuildColors(); markChanged();
+    if(!pic()) setPic(new Array(AS*AS).fill(''));
+    const v = down===2 ? '' : (penColor||pen.value), p=pic();
+    if(p[py*AS+px]===v) return;
+    p[py*AS+px]=v; draw(); rebuildColors(); markChanged();
   };
   c.addEventListener('contextmenu',e=>e.preventDefault());
-  c.addEventListener('pointerdown',e=>{ if(e.altKey){ const r=c.getBoundingClientRect(); const k=Math.floor((e.clientY-r.top)/r.height*AS)*AS+Math.floor((e.clientX-r.left)/r.width*AS); pen.value=penColor=(t.art&&t.art[k])||t.color; return; } down=e.button===2?2:1; c.setPointerCapture(e.pointerId); paint(e); });
+  c.addEventListener('pointerdown',e=>{ if(e.altKey){ const r=c.getBoundingClientRect(); const k=Math.floor((e.clientY-r.top)/r.height*AS)*AS+Math.floor((e.clientX-r.left)/r.width*AS); const p=pic(); pen.value=penColor=(p&&p[k])||t.color; return; } down=e.button===2?2:1; c.setPointerCapture(e.pointerId); paint(e); });
   c.addEventListener('pointermove',e=>{ if(down) paint(e); });
   c.addEventListener('pointerup',()=>{ if(down){ down=0; renderThings(); } });
-  draw();
-  const fillAll=el('button',{textContent:'Fill all'}); fillAll.onclick=()=>{ t.art=new Array(AS*AS).fill(penColor||pen.value); draw(); rebuildColors(); renderThings(); markChanged(); };
-  const clr=el('button'); twoClick(clr,'Clear picture',()=>{ t.art=null; draw(); rebuildColors(); renderThings(); markChanged(); });
-  const side=el('div'); side.style.display='flex'; side.style.flexDirection='column'; side.style.gap='6px';
-  side.append(el('span',{className:'hint',textContent:'Pen colour'}), pen, fillAll, clr, el('span',{className:'hint',textContent:'Alt+click picks a colour. The picture shows on every side of its blocks.'}));
-  side.style.maxWidth='150px';
-  wrap.append(el('div',{className:'row'},[c,side]));
+  const fillAll=el('button',{textContent:'Fill all'}); fillAll.onclick=()=>{ setPic(new Array(AS*AS).fill(penColor||pen.value)); changed(); };
+  const clr=el('button'); twoClick(clr,'Clear picture',()=>{ setPic(null); changed(); });
+  const sideCol=el('div'); sideCol.style.display='flex'; sideCol.style.flexDirection='column'; sideCol.style.gap='6px';
+  sideCol.append(el('span',{className:'hint',textContent:'Pen colour'}), pen, fillAll, clr, el('span',{className:'hint',textContent:'Alt+click picks a colour. Front is the side facing you when you press F.'}));
+  sideCol.style.maxWidth='150px';
+  wrap.append(el('div',{className:'row'},[c,sideCol]), copyAll);
+  showMode(); draw();
   return wrap;
 }
 function condControls(row, c, isAnd, after){
