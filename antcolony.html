@@ -14,12 +14,14 @@ html,body{margin:0;height:100%;background:#120e0a;overflow:hidden;font-family:sy
 .t:hover{background:#2a3347}.t.on{border-color:#ffd35a;background:#3a3420;color:#fff}
 #settings{right:10px;top:52px;display:none;width:230px}
 #settings label{display:block;margin:6px 0 2px}#settings input{width:100%}
+.srow{display:flex;gap:6px;align-items:center;margin:6px 0}.slot canvas{border-radius:4px;flex:none}.nm{flex:1;background:#111;border:1px solid #445;color:#eee;border-radius:6px;padding:5px 8px;font:inherit}.hint{color:#999;font-size:12px}.t:disabled{opacity:.5;cursor:default}
 #log{position:absolute;left:10px;bottom:62px;font-size:13px;pointer-events:none}
 #log div{background:#000a;padding:3px 8px;border-radius:5px;margin-top:3px;transition:opacity 1s}
 </style></head><body>
 <canvas id="c"></canvas>
 <div class="panel" id="stats"><div id="st"></div><canvas id="graph" width="230" height="80"></canvas></div>
-<div class="panel" id="top"><button class="t" id="trails">Trails: on</button><button class="t" id="speed">Speed 1x</button><button class="t" id="pause">Pause</button><button class="t" id="maze">New maze</button><button class="t" id="clear">Open field</button><button class="t" id="set">Settings</button></div>
+<div class="panel" id="top"><button class="t" id="trails">Trails: on</button><button class="t" id="speed">Speed 1x</button><button class="t" id="pause">Pause</button><button class="t" id="maze">New maze</button><button class="t" id="clear">Open field</button><button class="t" id="set">Settings</button><button class="t" id="savesb">Saves</button></div>
+<div class="panel" id="saves" style="right:10px;top:52px;display:none;width:420px;max-height:70vh;overflow:auto"></div>
 <div class="panel" id="settings">
 <label>Explorers: <b id="exV">10</b>%</label><input type="range" id="ex" min="0" max="50" value="10">
 <label>Trail fading: <b id="faV">normal</b></label><input type="range" id="fa" min="1" max="5" value="3">
@@ -43,6 +45,19 @@ const pH=new Float32Array(N),pF=new Float32Array(N),oH=new Int8Array(N),oF=new I
 // ants: "magic container" - packed arrays, O(1) swap-remove
 const ax=new Float32Array(MAX),ay=new Float32Array(MAX),aa=new Float32Array(MAX),aen=new Float32Array(MAX),asrc=new Float32Array(MAX),
   asx=new Float32Array(MAX),asy=new Float32Array(MAX),astk=new Float32Array(MAX),ast=new Uint8Array(MAX),acol=new Uint8Array(MAX),aex=new Uint8Array(MAX),aid=new Int32Array(MAX),adist=new Float32Array(MAX),afood=new Uint16Array(MAX),alv=new Float32Array(MAX);
+// ant-to-ant collision: bucket ants by grid cell, push overlapping pairs apart
+const gHead=new Int32Array(N),gNext=new Int32Array(MAX),gFree=new Uint8Array(MAX),RAD=.7,RAD2=RAD*RAD;
+function nudge(i,x,y){const q=cell(x,y);if(q>=0&&!wall[q]){ax[i]=x;ay[i]=y}}
+function collide(){gHead.fill(-1);
+  for(let i=0;i<n;i++){const C=colonies[acol[i]],dx=C.x-ax[i],dy=C.y-ay[i];gFree[i]=dx*dx+dy*dy<16?1:0;// ants inside their own nest pass through
+    const j=cell(ax[i],ay[i]);if(j>=0&&!gFree[i]){gNext[i]=gHead[j];gHead[j]=i}}
+  for(let i=0;i<n;i++){if(gFree[i])continue;const cx=Math.floor(ax[i]),cy=Math.floor(ay[i]);
+    for(let yy=cy-1;yy<=cy+1;yy++)for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||yy<0||xx>=W||yy>=H)continue;
+      for(let k=gHead[yy*W+xx];k>=0;k=gNext[k]){if(k<=i)continue;
+        let dx=ax[k]-ax[i],dy=ay[k]-ay[i],d2=dx*dx+dy*dy;if(d2>=RAD2)continue;
+        if(d2<1e-6){const r=rnd()*TAU;dx=Math.cos(r)*.01;dy=Math.sin(r)*.01;d2=1e-4}
+        const d=Math.sqrt(d2),p=(RAD-d)*.5/d;
+        nudge(i,ax[i]-dx*p,ay[i]-dy*p);nudge(k,ax[k]+dx*p,ay[k]+dy*p)}}}}
 let n=0,nextId=1,colonies=[],simT=0,frameNo=0,fadeT=0,rateT=0,tracked=0,totalDist=0,firstFood=-1,cleared=-1,foodEver=0;
 
 function cell(x,y){x=Math.floor(x);y=Math.floor(y);return x<0||y<0||x>=W||y>=H?-1:y*W+x}
@@ -128,6 +143,7 @@ function step(dt){
       if(mv<3){aa[i]=rnd()*TAU;if(ast[i])degrade(pH,oH,ax[i],ay[i],c);else degrade(pF,oF,ax[i],ay[i],c)}
       asx[i]=ax[i];asy[i]=ay[i]}
   }
+  collide();
   // hatch new ants from food pool
   const cnt=new Int32Array(colonies.length);for(let i=0;i<n;i++)cnt[acol[i]]++;
   colonies.forEach((C,c)=>{let k=0;while(C.pool>=SPAWN_COST&&n<MAX&&k<5){C.pool-=SPAWN_COST;spawnAnt(c);cnt[c]++;k++}
@@ -214,11 +230,11 @@ function togglePause(){paused=!paused;$('pause').textContent=paused?'Play':'Paus
 $('pause').onclick=togglePause;
 $('maze').onclick=()=>{makeMaze();save()};
 let sure=0;$('clear').onclick=()=>{if(sure>0){sure=0;$('clear').textContent='Open field';openField();save()}else{sure=3;$('clear').textContent='Sure? Click again'}};
-$('set').onclick=()=>{const s=$('settings');const on=s.style.display!=='block';s.style.display=on?'block':'none';$('set').classList.toggle('on',on)};
+$('set').onclick=()=>{closeSaves();const s=$('settings');const on=s.style.display!=='block';s.style.display=on?'block':'none';$('set').classList.toggle('on',on)};
 $('ex').oninput=e=>{set.explorers=e.target.value/100;$('exV').textContent=e.target.value;for(let i=0;i<n;i++)aex[i]=rnd()<set.explorers?1:0};
 $('fa').oninput=e=>{set.fade=FADES[e.target.value-1];$('faV').textContent=FADE_NAMES[e.target.value-1]};
 $('en').oninput=e=>{const old=set.energy;set.energy=+e.target.value;$('enV').textContent=set.energy;for(let i=0;i<n;i++)aen[i]*=set.energy/old};
-addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();togglePause()}const k=+e.key;if(k>=1&&k<=TOOLS.length)setTool(TOOLS[k-1][0])});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();togglePause()}const k=+e.key;if(k>=1&&k<=TOOLS.length)setTool(TOOLS[k-1][0])});
 function setMouse(e){mx=(e.clientX-ox)/cs;my=(e.clientY-oy)/cs}
 cv.addEventListener('pointerdown',e=>{setMouse(e);down=e.button===2?2:1;cv.setPointerCapture(e.pointerId);
   if(down===1&&tool==='nest'){if(cell(mx,my)>=0)addColony(mx,my,400)}
@@ -239,16 +255,58 @@ const logEl=$('log');
 function addLog(t,col){const d=document.createElement('div');d.textContent=t;d.style.color=col;logEl.appendChild(d);
   while(logEl.children.length>5)logEl.firstChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),1000)},6000)}
 
-// ---------- save (map + colonies; ants re-hatch at their nest) ----------
-function save(){try{
-  let w='';for(let j=0;j<N;j++)w+=wall[j];const f=[];for(let j=0;j<N;j++)if(food[j])f.push(j,food[j]);
+// ---------- saves: every save is its own world, the open one keeps saving itself ----------
+const SAVES_KEY='antcolony.saves.v1',ACTIVE_KEY='antcolony.active.v1';
+function serialize(){let w='';for(let j=0;j<N;j++)w+=wall[j];const f=[];for(let j=0;j<N;j++)if(food[j])f.push(j,food[j]);
   const cnt=new Int32Array(colonies.length);for(let i=0;i<n;i++)cnt[acol[i]]++;
-  localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,simT,w,f,col:colonies.map((C,c)=>[C.x,C.y,C.pool,C.collected,cnt[c]])}))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(SAVE_KEY));if(!d||d.v!==1)return false;resetWorld();
+  return JSON.stringify({v:1,simT,w,f,col:colonies.map((C,c)=>[C.x,C.y,C.pool,C.collected,cnt[c]])})}
+function applyData(str){const d=JSON.parse(str);if(!d||d.v!==1)return false;resetWorld();
   for(let j=0;j<N;j++)wall[j]=d.w.charCodeAt(j)===49?1:0;for(let k=0;k<d.f.length;k+=2)food[d.f[k]]=d.f[k+1];
   for(const[x,y,pool,col,ants]of d.col){const c=colonies.length;colonies.push({x,y,col:COLS[c%COLS.length],rgb:rgb(COLS[c%COLS.length]),pool,collected:col,rate:0,hist:[],alive:true});for(let k=0;k<ants;k++)spawnAnt(c)}
-  simT=d.simT;addLog('Welcome back','#ccc');return true}catch(e){return false}}
+  simT=d.simT;return true}
+function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function stamp(){return new Date().toLocaleString()}
+function loadSaves(){try{return JSON.parse(localStorage.getItem(SAVES_KEY))||[]}catch(e){return[]}}
+function storeSaves(l){try{localStorage.setItem(SAVES_KEY,JSON.stringify(l));return true}catch(e){addLog('Could not save: storage is full','#ff8a5a');return false}}
+function activeId(){return localStorage.getItem(ACTIVE_KEY)||''}
+function setActive(id){localStorage.setItem(ACTIVE_KEY,id);saveBtn()}
+function activeSave(){const id=activeId();return loadSaves().find(x=>x.id===id)||null}
+function saveBtn(){const a=activeSave();$('savesb').textContent=a?'Saves: '+a.name:'Saves'}
+function save(){try{const l=loadSaves();let x=l.find(x=>x.id===activeId());
+  if(!x){x={id:newId(),name:'World '+(l.length+1)};l.unshift(x);localStorage.setItem(ACTIVE_KEY,x.id)}
+  x.data=serialize();x.date=stamp();storeSaves(l);saveBtn()}catch(e){}}
+// first run with slots: the old single save becomes "My world", unchanged
+function migrate(){if(localStorage.getItem(SAVES_KEY))return;const old=localStorage.getItem(SAVE_KEY);
+  if(old){const id=newId();storeSaves([{id,name:'My world',date:stamp(),data:old}]);localStorage.setItem(ACTIVE_KEY,id)}}
+function load(){migrate();const a=activeSave();if(!a||!a.data)return false;try{if(!applyData(a.data))return false;addLog('Welcome back to '+a.name,'#ccc');return true}catch(e){return false}}
 addEventListener('beforeunload',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+function thumb(data){const c=document.createElement('canvas');c.width=W/4;c.height=Math.ceil(H/4);try{const d=JSON.parse(data),x=c.getContext('2d');
+  x.fillStyle='#281f18';x.fillRect(0,0,c.width,c.height);x.fillStyle='#686056';
+  for(let y=0;y<H;y+=4)for(let xx=0;xx<W;xx+=4)if(d.w.charCodeAt(y*W+xx)===49)x.fillRect(xx/4,y/4,1,1);
+  x.fillStyle='#3ccd55';for(let k=0;k<d.f.length;k+=2){const j=d.f[k];x.fillRect((j%W)/4,Math.floor(j/W)/4,1,1)}
+  d.col.forEach(([cx,cy],i)=>{x.fillStyle=COLS[i%COLS.length];x.fillRect(cx/4-1.5,cy/4-1.5,3,3)})}catch(e){}return c}
+function closeSaves(){$('saves').style.display='none'}
+function openSaves(){$('settings').style.display='none';$('set').classList.remove('on');const P=$('saves');P.innerHTML='';P.style.display='block';
+  const el=(t,props)=>Object.assign(document.createElement(t),props||{});
+  const head=el('div',{className:'srow'});head.append(el('b',{textContent:'Saves'}));const cl=el('button',{className:'t',textContent:'Close'});cl.style.marginLeft='auto';cl.onclick=closeSaves;head.append(cl);P.append(head);
+  const cur=activeSave();P.append(el('div',{className:'hint',textContent:cur?`You are playing "${cur.name}". It saves by itself.`:'This world is not in a save yet.'}));
+  const name=el('input',{type:'text',placeholder:'Name',maxLength:30});name.className='nm';
+  const nw=el('button',{className:'t',textContent:'New world'});nw.title='Start a fresh open field in its own save. The one you have now stays saved.';
+  nw.onclick=()=>{save();const l=loadSaves(),id=newId();openField();l.unshift({id,name:name.value.trim()||'World '+(l.length+1),date:stamp(),data:serialize()});
+    if(storeSaves(l)){setActive(id);closeSaves();addLog('New world','#ccc')}};
+  const row=el('div',{className:'srow'});row.append(name,nw);P.append(row);
+  for(const sv of loadSaves()){const here=sv.id===activeId(),r=el('div',{className:'srow slot'});
+    r.append(thumb(sv.data));const lab=el('span');lab.append(el('b',{textContent:sv.name+(here?'  (playing)':'')}),el('br'),el('small',{textContent:sv.date||''}));lab.style.flex='1';r.append(lab);
+    const pl=el('button',{className:'t',textContent:here?'Playing':'Play this'});pl.disabled=here;
+    pl.onclick=()=>{save();const x=loadSaves().find(x=>x.id===sv.id);try{if(applyData(x.data)){setActive(sv.id);closeSaves();addLog('Playing '+sv.name,'#ccc')}}catch(e){addLog('That save could not be opened','#ff8a5a')}};
+    const rn=el('button',{className:'t',textContent:'Rename'});rn.onclick=()=>{const v=name.value.trim();if(!v){name.placeholder='Type the new name here first';name.focus();return}
+      const l=loadSaves();l.find(x=>x.id===sv.id).name=v;storeSaves(l);saveBtn();openSaves()};
+    const dl=el('button',{className:'t',textContent:'Delete'});let armed=0;
+    dl.onclick=()=>{if(!armed){armed=1;dl.textContent='Sure?';dl.classList.add('on');setTimeout(()=>{armed=0;dl.textContent='Delete';dl.classList.remove('on')},3000);return}
+      const l=loadSaves();l.splice(l.findIndex(x=>x.id===sv.id),1);storeSaves(l);
+      if(here){localStorage.removeItem(ACTIVE_KEY);save()}openSaves()};
+    r.append(pl,rn,dl);P.append(r)}}
+$('savesb').onclick=()=>{$('saves').style.display==='block'?closeSaves():openSaves()};
 
 // ---------- loop ----------
 let last=performance.now(),saveT=0,statT=0;
@@ -259,5 +317,5 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
   saveT+=dt;if(saveT>10){saveT=0;save()}
   statT-=dt;if(statT<=0){statT=.5;drawStats()}
   draw();requestAnimationFrame(frame)}
-resize();if(!load())openField();requestAnimationFrame(frame);
+resize();if(!load()){openField();save()}saveBtn();requestAnimationFrame(frame);
 </script></body></html>
