@@ -1,6 +1,6 @@
-# Thirty-Nine Games
+# Forty Games
 
-Thirty-nine single-file HTML games, plus four tools. No build step, no dependencies to
+Forty single-file HTML games, plus four tools. No build step, no dependencies to
 install — each `.html` file is the whole thing. Open it in a browser and play.
 
 **Play them in your browser: https://sandwormgochomp.github.io/games/**
@@ -21,6 +21,7 @@ install — each `.html` file is the whole thing. Open it in a browser and play.
 | **DUSTLINE** | `dustline.html` | Positional deckbuilding roguelike on a stretch of dead rail |
 | **GEARWORKS** | `gearworks.html` | Logic puzzle — 100 solver-verified bays, belts, dynamo, 100-wire electrics |
 | **GLIDE** | `glide.html` | Momentum/sliding puzzle, 100 solver-proved levels, 2–7 player modes |
+| **GRIDMAKER 3D** | `gridmaker3d.html` | 3D block sandbox — invent things with sentence rules, fill the box (test build) |
 | **HIVEBOUND** | `hivebound.html` | 3D bee-queen colony defense (three.js), waves, weather, silk, jelly shop |
 | **LAND / FLY** | `land.html` | Arcade flight — taking off is easy, landing is the game |
 | **LANTERN HOLLOW** | `lanternhollow.html` | Cozy tea garden — six herbs pair into 21 teas, guests order by mood |
@@ -69,10 +70,10 @@ Not games. Three things to make things with, and one thing to just watch.
 
 ---
 
-`index.html` is a landing page linking to all forty-three.
+`index.html` is a landing page linking to all forty-four.
 
 CANDLE FIRE, HIVEBOUND, LAST CALL and MOSSFORD load three.js from unpkg via an import
-map, so those four need a network connection. The other thirty-nine are entirely
+map, so those four need a network connection. The other forty are entirely
 offline — no network, no assets, no CDN.
 
 SLIME.IO plays solo straight from the page. Its optional multiplayer needs a server
