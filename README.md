@@ -1,6 +1,6 @@
-# Thirty-Eight Games
+# Thirty-Nine Games
 
-Thirty-eight single-file HTML games, plus four tools. No build step, no dependencies to
+Thirty-nine single-file HTML games, plus four tools. No build step, no dependencies to
 install — each `.html` file is the whole thing. Open it in a browser and play.
 
 **Play them in your browser: https://sandwormgochomp.github.io/games/**
@@ -10,6 +10,7 @@ install — each `.html` file is the whole thing. Open it in a browser and play.
 | Game | File | What it is |
 |---|---|---|
 | **AEGIS** | `aegis.html` | Wave defense, 100 levels, data-driven bestiary and refits |
+| **ANT COLONY** | `antcolony.html` | Ant sim — pheromone trails, mazes, explorers vs followers, rival colonies |
 | **BEETLEBOUND** | `beetlebound.html` | Endless racer — tap to jump, hold to fly, outrun the rain |
 | **BLOBS** | `blob.html` | 3D sandbox — spawn a colony of blobs, pick them up and fling them |
 | **BULWARK** | `bulwark.html` | Tower defence — 100 generated approaches, 6 towers × 4 tiers, research tree |
@@ -68,10 +69,10 @@ Not games. Three things to make things with, and one thing to just watch.
 
 ---
 
-`index.html` is a landing page linking to all forty-two.
+`index.html` is a landing page linking to all forty-three.
 
 CANDLE FIRE, HIVEBOUND, LAST CALL and MOSSFORD load three.js from unpkg via an import
-map, so those four need a network connection. The other thirty-eight are entirely
+map, so those four need a network connection. The other thirty-nine are entirely
 offline — no network, no assets, no CDN.
 
 SLIME.IO plays solo straight from the page. Its optional multiplayer needs a server
