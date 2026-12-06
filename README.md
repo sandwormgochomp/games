@@ -1,6 +1,6 @@
-# Forty Games
+# Forty-One Games
 
-Forty single-file HTML games, plus four tools. No build step, no dependencies to
+Forty-one single-file HTML games, plus four tools. No build step, no dependencies to
 install — each `.html` file is the whole thing. Open it in a browser and play.
 
 **Play them in your browser: https://sandwormgochomp.github.io/games/**
@@ -40,6 +40,7 @@ install — each `.html` file is the whole thing. Open it in a browser and play.
 | **THE TRADE** | `thetrade.html` | Market game — only you see true worth, and suspicion is the other scoreboard |
 | **THE UNDERSTUDY** | `understudy.html` | Puppet-show stage sim — you can only work a puppet you stand beside |
 | **UNDERGROWTH** | `undergrowth.html` | 2D tile sandbox — ore tiers, real torch lighting, night-only boss |
+| **WRECKYARD** | `wreckyard.html` | Build-then-smash physics sandbox — 22 block types, bombs, lava, nukes, no way to lose |
 
 ## Horror
 
@@ -70,10 +71,10 @@ Not games. Three things to make things with, and one thing to just watch.
 
 ---
 
-`index.html` is a landing page linking to all forty-four.
+`index.html` is a landing page linking to all forty-five.
 
 CANDLE FIRE, HIVEBOUND, LAST CALL and MOSSFORD load three.js from unpkg via an import
-map, so those four need a network connection. The other forty are entirely
+map, so those four need a network connection. The other forty-one are entirely
 offline — no network, no assets, no CDN.
 
 SLIME.IO plays solo straight from the page. Its optional multiplayer needs a server
